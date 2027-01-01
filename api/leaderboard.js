@@ -1,5 +1,5 @@
-const URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
 const BLOCKED_B64 = [
   'ZnVjaw==', 'c2hpdA==', 'Yml0Y2g=', 'YXNzaG9sZQ==', 'Y3VudA==', 'ZGljaw==',
@@ -22,9 +22,9 @@ const isCleanTag = (tag) => {
 };
 
 async function redis(cmd) {
-  const res = await fetch(URL, {
+  const res = await fetch(REDIS_URL, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(cmd),
   });
   const data = await res.json();
@@ -51,10 +51,10 @@ const rank = (arr) => {
     .slice(0, 15);
 };
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!URL || !TOKEN) {
-    return res.status(500).json({ error: 'Leaderboard storage not connected' });
+  if (!REDIS_URL || !REDIS_TOKEN) {
+    return res.status(500).json({ error: 'Missing KV_REST_API_URL or KV_REST_API_TOKEN in Vercel' });
   }
 
   const today = new Date().toLocaleDateString('en-CA');
@@ -116,6 +116,6 @@ module.exports = async function handler(req, res) {
       ...buckets,
     });
   } catch (err) {
-    return res.status(500).json({ error: 'Failed to load leaderboard' });
+    return res.status(500).json({ error: String(err?.message || 'Leaderboard error') });
   }
-};
+}
