@@ -1,7 +1,6 @@
 const URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
-// Base64-encoded blocklist for profanity and slurs (decoded at runtime)
 const BLOCKED_B64 = [
   'ZnVjaw==', 'c2hpdA==', 'Yml0Y2g=', 'YXNzaG9sZQ==', 'Y3VudA==', 'ZGljaw==',
   'Y29jaw==', 'cHVzc3k=', 'bmlnZ2Vy', 'bmlnZ2E=', 'ZmFnZ290', 'ZmFn',
@@ -55,7 +54,8 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-      const tag = String(b.tag || '').replace(/[^a-zA-Z0-9_ -]/g, '').trim().slice(0, 14);
+      const rawTag = b.tag || b.name || '';
+      const tag = String(rawTag).replace(/[^a-zA-Z0-9_ -]/g, '').trim().slice(0, 14);
       const wins = Number(b.wins);
       const team = b.team === 'LV' ? 'LV' : b.team === 'SEA' ? 'SEA' : null;
 
@@ -69,15 +69,17 @@ export default async function handler(req, res) {
       const entry = {
         id: String(b.id || now).slice(0, 24),
         tag,
+        name: tag,
         team,
         wins,
         out: String(b.out || '').slice(0, 32),
         grade: String(b.grade || '').slice(0, 10),
+        dGrade: String(b.dGrade || '').slice(0, 10),
         champ: Boolean(b.champ),
         finals: Boolean(b.finals),
-        playoffs: Boolean(b.playoffs),
+        playoffs: Boolean(b.playoffs || b.finals || b.champ),
         cup: Boolean(b.cup),
-        doubleA: Boolean(b.doubleA),
+        doubleA: Boolean(b.doubleA || b.dGrade === 'A+'),
         daily: Boolean(b.daily),
         date: today,
         ts: now,
