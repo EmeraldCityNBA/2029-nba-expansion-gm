@@ -1,6 +1,27 @@
 const URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
+// Base64-encoded blocklist for profanity and slurs (decoded at runtime)
+const BLOCKED_B64 = [
+  'ZnVjaw==', 'c2hpdA==', 'Yml0Y2g=', 'YXNzaG9sZQ==', 'Y3VudA==', 'ZGljaw==',
+  'Y29jaw==', 'cHVzc3k=', 'bmlnZ2Vy', 'bmlnZ2E=', 'ZmFnZ290', 'ZmFn',
+  'cmV0YXJk', 'dHJhbm55', 'a2lrZQ==', 'c3BpYw==', 'Y2hpbms=', 'd2V0YmFjaw==',
+  'bmF6aQ==', 'aGl0bGVy', 'cmFwZQ==', 'd2hvcmU=', 'c2x1dA==', 'cG9ybg==',
+];
+const BLOCKED = BLOCKED_B64.map((s) => Buffer.from(s, 'base64').toString('utf8'));
+
+const isCleanTag = (tag) => {
+  const norm = tag
+    .toLowerCase()
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/[^a-z]/g, '');
+  return !BLOCKED.some((w) => norm.includes(w));
+};
+
 async function redis(cmd) {
   const res = await fetch(URL, {
     method: 'POST',
@@ -41,6 +62,9 @@ export default async function handler(req, res) {
       if (!tag || tag.length < 2 || !team || !Number.isInteger(wins) || wins < 0 || wins > 82) {
         return res.status(400).json({ error: 'Invalid run submission' });
       }
+      if (!isCleanTag(tag)) {
+        return res.status(400).json({ error: 'Please choose a clean GM tag' });
+      }
 
       const entry = {
         id: String(b.id || now).slice(0, 24),
@@ -68,10 +92,16 @@ export default async function handler(req, res) {
       .map((s) => { try { return JSON.parse(s); } catch { return null; } })
       .filter(Boolean);
 
-    return res.status(200).json({
+    const buckets = {
       today: rank(all.filter((e) => e.date === today)),
       week: rank(all.filter((e) => now - e.ts <= weekMs)),
-      allTime: rank([...all]),
+      all: rank([...all]),
+    };
+    const range = req.query?.range === 'today' ? 'today' : req.query?.range === 'week' ? 'week' : 'all';
+
+    return res.status(200).json({
+      entries: buckets[range],
+      ...buckets,
     });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to load leaderboard' });
