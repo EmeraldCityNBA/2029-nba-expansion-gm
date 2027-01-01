@@ -37,17 +37,26 @@ const scoreOf = (e) =>
   (e.cup ? 75 : 0) +
   (e.doubleA ? 150 : 0);
 
-const rank = (arr) =>
-  arr
+const rank = (arr) => {
+  const bestByTag = new Map();
+  for (const e of arr) {
+    const k = e.tag.toLowerCase();
+    const prev = bestByTag.get(k);
+    if (!prev || scoreOf(e) > scoreOf(prev) || (scoreOf(e) === scoreOf(prev) && e.ts < prev.ts)) {
+      bestByTag.set(k, e);
+    }
+  }
+  return [...bestByTag.values()]
     .sort((a, b) => scoreOf(b) - scoreOf(a) || a.ts - b.ts)
     .slice(0, 15);
+};
 
 export default async function handler(req, res) {
   if (!URL || !TOKEN) {
     return res.status(500).json({ error: 'Leaderboard storage not connected' });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA');
   const now = Date.now();
   const weekMs = 7 * 24 * 60 * 60 * 1000;
 
